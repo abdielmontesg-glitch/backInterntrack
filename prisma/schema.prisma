@@ -1,0 +1,252 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// 1. ENUMS (Mapeados exactamente al DDL SQL)
+// ==========================================
+
+enum UserRole {
+  ADMIN
+  PRACTICANTE
+}
+
+enum InvitationStatus {
+  DISPONIBLE
+  USADO
+  REVOCADO
+}
+
+enum AttendanceStatus {
+  PENDIENTE
+  APROBADO
+  DESAPROBADO
+}
+
+enum JustificationType {
+  RETARDO
+  FALTA
+}
+
+enum JustificationStatus {
+  PENDIENTE
+  APROBADO
+  RECHAZADO
+}
+
+enum PeriodType {
+  SEMANAL
+  QUINCENAL
+  MENSUAL
+  FINAL
+}
+
+enum AssignmentStatus {
+  ACTIVA
+  CERRADA
+}
+
+enum ReportStatus {
+  PENDIENTE
+  REVISADO
+}
+
+enum QrModeType {
+  DINAMICO
+  ESTATICO
+}
+
+// ==========================================
+// 2. MODELOS (TABLAS DDL)
+// ==========================================
+
+// 2.1. Reglas de Asistencia, Horas y Configuración General
+model CompanySettings {
+  id                          String      @id @default(uuid()) @db.Uuid
+  company_name                String      @default("") @db.VarChar(150)
+  official_check_in           DateTime    @default(dbgenerated("'08:00:00'::time")) @db.Time
+  tolerance_minutes           Int         @default(10)
+  official_check_out          DateTime    @default(dbgenerated("'17:00:00'::time")) @db.Time
+  total_hours_required        Int         @default(480)
+  standard_daily_hours        Decimal     @default(8.00) @db.Decimal(4, 2)
+  work_days_per_week          Int         @default(5)
+  enable_ninety_percent_alert Boolean     @default(true)
+  company_address             String?     @db.Text
+  latitude                    Decimal     @default(0.0) @db.Decimal(10, 6)
+  longitude                   Decimal     @default(0.0) @db.Decimal(10, 6)
+  enable_geofence             Boolean     @default(false)
+  geofence_radius_meters      Int         @default(100)
+  qr_mode                     QrModeType  @default(DINAMICO)
+  qr_static_token             String      @default(uuid()) @db.VarChar(255)
+  updated_at                  DateTime    @default(now()) @updatedAt @db.Timestamptz
+
+  @@map("company_settings")
+}
+
+// 2.2. Áreas / Departamentos Empresariales
+model DepartmentArea {
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String   @unique @db.VarChar(100)
+  career     String   @db.VarChar(120)
+  created_at DateTime @default(now()) @db.Timestamptz
+  updated_at DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  // Relaciones
+  users              User[]
+  invitation_codes   InvitationCode[]
+  report_assignments ReportAssignment[]
+
+  @@map("department_areas")
+}
+
+// 2.3. Usuarios (Supervisores y Practicantes)
+model User {
+  id                   String          @id @default(uuid()) @db.Uuid
+  area_id              String?         @db.Uuid
+  full_name            String          @db.VarChar(150)
+  email                String          @unique @db.VarChar(150)
+  password_hash        String          @db.VarChar(255)
+  role                 UserRole        @default(PRACTICANTE)
+  matricula            String?         @unique @db.VarChar(50)
+  university           String?         @db.VarChar(150)
+  total_hours_required Int?            @default(480)
+  avatar_url           String?         @db.Text
+  is_active            Boolean         @default(true)
+  created_at           DateTime        @default(now()) @db.Timestamptz
+  updated_at           DateTime        @default(now()) @updatedAt @db.Timestamptz
+
+  // Relaciones
+  area                       DepartmentArea?    @relation(fields: [area_id], references: [id], onDelete: SetNull)
+  attendance_records         AttendanceRecord[] @relation("PracticanteAttendance")
+  reviewed_attendances       AttendanceRecord[] @relation("ReviewerAttendance")
+  justifications             Justification[]    @relation("PracticanteJustification")
+  reviewed_justifications    Justification[]    @relation("ReviewerJustification")
+  assigned_invitation_codes  InvitationCode[]   @relation("AssignedUserInvitation")
+  created_invitation_codes   InvitationCode[]   @relation("CreatedUserInvitation")
+  created_report_assignments ReportAssignment[] @relation("CreatedReportAssignment")
+  reports                    Report[]           @relation("PracticanteReport")
+  reviewed_reports           Report[]           @relation("ReviewerReport")
+
+  @@index([role], map: "idx_users_role")
+  @@index([area_id], map: "idx_users_area_id")
+  @@map("users")
+}
+
+// 2.4. Códigos de Invitación / Registro
+model InvitationCode {
+  id                  String           @id @default(uuid()) @db.Uuid
+  code                String           @unique @db.VarChar(20)
+  area_id             String?          @db.Uuid
+  assigned_to_user_id String?          @db.Uuid
+  created_by_user_id  String?          @db.Uuid
+  status              InvitationStatus @default(DISPONIBLE)
+  created_at          DateTime         @default(now()) @db.Timestamptz
+  used_at             DateTime?        @db.Timestamptz
+
+  // Relaciones
+  area             DepartmentArea? @relation(fields: [area_id], references: [id], onDelete: Cascade)
+  assigned_to_user User?           @relation("AssignedUserInvitation", fields: [assigned_to_user_id], references: [id], onDelete: SetNull)
+  created_by_user  User?           @relation("CreatedUserInvitation", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+
+  @@index([code], map: "idx_invitation_code")
+  @@map("invitation_codes")
+}
+
+// 2.5. Registros de Asistencia, Bitácoras y GPS
+model AttendanceRecord {
+  id                  String           @id @default(uuid()) @db.Uuid
+  practicante_id      String           @db.Uuid
+  date                DateTime         @db.Date
+  check_in            DateTime         @db.Time
+  check_out           DateTime?        @db.Time
+  bitacora            String?          @db.Text
+  late_minutes        Int?             @default(0)
+  hours_calculated    Decimal?         @default(0.00) @db.Decimal(5, 2)
+  status              AttendanceStatus @default(PENDIENTE)
+  check_in_latitude   Decimal?         @db.Decimal(10, 6)
+  check_in_longitude  Decimal?         @db.Decimal(10, 6)
+  is_within_geofence  Boolean?         @default(true)
+  reviewed_by_user_id String?          @db.Uuid
+  created_at          DateTime         @default(now()) @db.Timestamptz
+  updated_at          DateTime         @default(now()) @updatedAt @db.Timestamptz
+
+  // Relaciones
+  practicante      User            @relation("PracticanteAttendance", fields: [practicante_id], references: [id], onDelete: Cascade)
+  reviewed_by_user User?           @relation("ReviewerAttendance", fields: [reviewed_by_user_id], references: [id], onDelete: SetNull)
+  justifications   Justification[]
+
+  @@unique([practicante_id, date], name: "unique_practicante_date")
+  @@index([practicante_id, date], map: "idx_attendance_practicante_date")
+  @@index([status], map: "idx_attendance_status")
+  @@map("attendance_records")
+}
+
+// 2.6. Justificantes (Retardos y Faltas)
+model Justification {
+  id                   String              @id @default(uuid()) @db.Uuid
+  practicante_id       String              @db.Uuid
+  attendance_record_id String?             @db.Uuid
+  date                 DateTime            @db.Date
+  type                 JustificationType
+  reason               String              @db.Text
+  document_url         String?             @db.Text
+  status               JustificationStatus @default(PENDIENTE)
+  reviewed_by_user_id  String?             @db.Uuid
+  created_at           DateTime            @default(now()) @db.Timestamptz
+  updated_at           DateTime            @default(now()) @updatedAt @db.Timestamptz
+
+  // Relaciones
+  practicante       User              @relation("PracticanteJustification", fields: [practicante_id], references: [id], onDelete: Cascade)
+  attendance_record AttendanceRecord? @relation(fields: [attendance_record_id], references: [id], onDelete: SetNull)
+  reviewed_by_user  User?             @relation("ReviewerJustification", fields: [reviewed_by_user_id], references: [id], onDelete: SetNull)
+
+  @@index([status], map: "idx_justifications_status")
+  @@map("justifications")
+}
+
+// 2.7. Asignaciones de Reportes (Solicitadas por el Admin)
+model ReportAssignment {
+  id                 String           @id @default(uuid()) @db.Uuid
+  created_by_user_id String           @db.Uuid
+  target_area_id     String?          @db.Uuid
+  title              String           @db.VarChar(200)
+  description        String?          @db.Text
+  period_type        PeriodType
+  due_date           DateTime         @db.Date
+  status             AssignmentStatus @default(ACTIVA)
+  created_at         DateTime         @default(now()) @db.Timestamptz
+  updated_at         DateTime         @default(now()) @updatedAt @db.Timestamptz
+
+  // Relaciones
+  created_by_user User            @relation("CreatedReportAssignment", fields: [created_by_user_id], references: [id], onDelete: Cascade)
+  target_area     DepartmentArea? @relation(fields: [target_area_id], references: [id], onDelete: SetNull)
+  reports         Report[]
+
+  @@map("report_assignments")
+}
+
+// 2.8. Entregas de Reportes (Subidos por Practicantes)
+model Report {
+  id                  String       @id @default(uuid()) @db.Uuid
+  assignment_id       String?      @db.Uuid
+  practicante_id      String       @db.Uuid
+  title               String       @db.VarChar(200)
+  file_url            String       @db.Text
+  file_size           String?      @db.VarChar(20)
+  status              ReportStatus @default(PENDIENTE)
+  reviewed_by_user_id String?      @db.Uuid
+  upload_date         DateTime     @default(now()) @db.Timestamptz
+
+  // Relaciones
+  assignment       ReportAssignment? @relation(fields: [assignment_id], references: [id], onDelete: SetNull)
+  practicante      User              @relation("PracticanteReport", fields: [practicante_id], references: [id], onDelete: Cascade)
+  reviewed_by_user User?             @relation("ReviewerReport", fields: [reviewed_by_user_id], references: [id], onDelete: SetNull)
+
+  @@index([practicante_id], map: "idx_reports_practicante")
+  @@map("reports")
+}
