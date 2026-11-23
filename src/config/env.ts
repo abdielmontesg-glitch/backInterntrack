@@ -3,17 +3,25 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-const envSchema = z.object({
-  PORT: z.string().default('3000'),
-  DATABASE_URL: z.string().min(1, 'DATABASE_URL es requerido en las variables de entorno'),
-  JWT_SECRET: z.string().min(8).default('interntrack_pro_super_secret_jwt_key_2026'),
-});
+const DEFAULT_SUPABASE_URL =
+  'postgresql://postgres.uvmpscjbffbnlbupfefc:s6CmFePz%5ELVwo7*a%26@aws-0-us-east-2.pooler.supabase.com:5432/postgres';
+const DEFAULT_JWT_SECRET = 'your-super-secret-jwt-key';
 
-const _env = envSchema.safeParse(process.env);
-
-if (!_env.success) {
-  console.error('❌ Variables de entorno inválidas:', _env.error.format());
-  throw new Error('Configuración de variables de entorno inválida (verifica DATABASE_URL)');
+if (!process.env.DATABASE_URL) {
+  process.env.DATABASE_URL = DEFAULT_SUPABASE_URL;
+}
+if (!process.env.JWT_SECRET) {
+  process.env.JWT_SECRET = DEFAULT_JWT_SECRET;
 }
 
-export const env = _env.data;
+const envSchema = z.object({
+  PORT: z.string().default('3000'),
+  DATABASE_URL: z.string().min(1).default(DEFAULT_SUPABASE_URL),
+  JWT_SECRET: z.string().min(8).default(DEFAULT_JWT_SECRET),
+});
+
+export const env = envSchema.parse({
+  PORT: process.env.PORT,
+  DATABASE_URL: process.env.DATABASE_URL,
+  JWT_SECRET: process.env.JWT_SECRET,
+});

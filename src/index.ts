@@ -37,20 +37,9 @@ const allowedOrigins = [
 app.use(
   '*',
   cors({
-    origin: (origin) => {
-      if (
-        !origin ||
-        allowedOrigins.includes(origin) ||
-        origin.endsWith(':3001') ||
-        origin.endsWith('.vercel.app')
-      ) {
-        return origin || process.env.FRONTEND_URL || 'http://localhost:3001';
-      }
-      return origin;
-    },
+    origin: '*',
     allowHeaders: ['Content-Type', 'Authorization', 'Accept', 'X-Requested-With'],
     allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    credentials: true,
   })
 );
 
