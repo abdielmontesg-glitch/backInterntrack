@@ -117,17 +117,14 @@ invitationCodeRoutes.post('/', requireAdmin, async (c) => {
     return c.json({ error: 'Datos inválidos', details: validation.error.format() }, 400);
   }
 
-  // Generar código único si no se proporcionó (ej. ITP-2026-X89A)
-  const code =
+  // Generar código único garantizando en BD que nunca se repita
+  const year = new Date().getFullYear();
+  let code =
     validation.data.code ||
-    `ITP-${new Date().getFullYear()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    `ITP-${year}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
 
-  const existing = await prisma.invitationCode.findUnique({
-    where: { code },
-  });
-
-  if (existing) {
-    return c.json({ error: 'Ya existe un código de invitación con esa clave' }, 409);
+  while (await prisma.invitationCode.findUnique({ where: { code } })) {
+    code = `ITP-${year}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
   }
 
   const newCode = await prisma.invitationCode.create({
