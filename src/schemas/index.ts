@@ -34,19 +34,19 @@ export const registerWithInvitationSchema = z.object({
 // 3. COMPANY SETTINGS SCHEMAS
 // ==========================================
 export const updateCompanySettingsSchema = z.object({
-  company_name: z.string().min(2).max(150).optional(),
+  company_name: z.string().min(1).max(150).optional(),
   official_check_in: z.string().optional(), // "HH:mm" o "HH:mm:ss"
-  tolerance_minutes: z.number().int().min(0).optional(),
+  tolerance_minutes: z.coerce.number().int().min(0).optional(),
   official_check_out: z.string().optional(),
-  total_hours_required: z.number().int().positive().optional(),
-  standard_daily_hours: z.number().positive().optional(),
-  work_days_per_week: z.number().int().min(1).max(7).optional(),
+  total_hours_required: z.coerce.number().int().positive().optional(),
+  standard_daily_hours: z.coerce.number().positive().optional(),
+  work_days_per_week: z.coerce.number().int().min(1).max(7).optional(),
   enable_ninety_percent_alert: z.boolean().optional(),
-  company_address: z.string().optional(),
-  latitude: z.number().optional(),
-  longitude: z.number().optional(),
+  company_address: z.string().optional().nullable(),
+  latitude: z.coerce.number().optional(),
+  longitude: z.coerce.number().optional(),
   enable_geofence: z.boolean().optional(),
-  geofence_radius_meters: z.number().int().positive().optional(),
+  geofence_radius_meters: z.coerce.number().int().positive().optional(),
   qr_mode: QrModeTypeEnum.optional(),
   qr_static_token: z.string().optional(),
 });

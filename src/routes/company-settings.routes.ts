@@ -13,7 +13,7 @@ const getOrCreateSettings = async () => {
   if (!settings) {
     settings = await prisma.companySettings.create({
       data: {
-        company_name: '',
+        company_name: 'Tech Solutions S.A.',
         official_check_in: createTimeDate('08:00:00'),
         tolerance_minutes: 10,
         official_check_out: createTimeDate('17:00:00'),

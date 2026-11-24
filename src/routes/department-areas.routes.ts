@@ -23,7 +23,12 @@ departmentAreaRoutes.get('/', async (c) => {
     orderBy: { name: 'asc' },
   });
 
-  return c.json(areas);
+  return c.json(
+    areas.map((a) => ({
+      ...a,
+      practicantes_count: a._count?.users ?? 0,
+    }))
+  );
 });
 
 // ==========================================

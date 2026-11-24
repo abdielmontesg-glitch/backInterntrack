@@ -163,7 +163,7 @@ justificationRoutes.put('/:id', async (c) => {
 
   const dataToUpdate: any = { ...validation.data };
   if (dataToUpdate.date) {
-    dataToUpdate.date = new Date(dataToUpdate.date);
+    dataToUpdate.date = parseUtcDate(dataToUpdate.date);
   }
 
   const updated = await prisma.justification.update({

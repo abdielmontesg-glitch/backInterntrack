@@ -78,8 +78,9 @@ uploadRoutes.post('/', async (c) => {
 
     // En Vercel Serverless el sistema de archivos /var/task es de solo lectura (EROFS).
     // Se codifica en Data URL persistente (soportado por PostgreSQL TEXT y DocumentPreviewModal)
+    const safeEncodedName = encodeURIComponent(originalName);
     if (process.env.VERCEL) {
-      const dataUrl = `data:${mimeType};base64,${buffer.toString('base64')}`;
+      const dataUrl = `data:${mimeType};name=${safeEncodedName};base64,${buffer.toString('base64')}`;
       return c.json({
         url: dataUrl,
         filename: originalName,
@@ -109,7 +110,7 @@ uploadRoutes.post('/', async (c) => {
       });
     } catch {
       // Fallback seguro si el entorno tiene sistema de archivos restringido
-      const dataUrl = `data:${mimeType};base64,${buffer.toString('base64')}`;
+      const dataUrl = `data:${mimeType};name=${safeEncodedName};base64,${buffer.toString('base64')}`;
       return c.json({
         url: dataUrl,
         filename: originalName,
